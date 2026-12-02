@@ -2,7 +2,7 @@ const express = require('express'), http = require('http'), fs = require('fs'), 
 const { Server } = require('socket.io');
 const app = express(), srv = http.createServer(app);
 const io = new Server(srv, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 8000 });
-app.get('/', (q, r) => r.send('Manhunt server is running'));
+app.get('/', (q, r) => r.sendFile(path.join(__dirname, 'index.html')));
 
 const DB = path.join(__dirname, 'data.json');
 let db = { players: {}, history: [] };

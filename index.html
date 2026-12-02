@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07060d">
+<title>MANHUNT</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#07060d;--pu:#a855ff;--bl:#2dd4ff;--pk:#ff2e93;--lm:#b6ff3b;--tx:#f5f0ff;--mu:#9b92b8;--gl:rgba(255,255,255,.07);--bd:rgba(255,255,255,.14)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:500 16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}
+body{background:radial-gradient(500px 400px at 10% -5%,rgba(168,85,255,.45),transparent),radial-gradient(500px 400px at 100% 105%,rgba(255,46,147,.35),transparent),radial-gradient(300px 300px at 100% 20%,rgba(45,212,255,.2),transparent),var(--bg)}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);overflow-y:auto}
+.screen.active{display:flex}
+.glass{background:var(--gl);border:1px solid var(--bd);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.card{border-radius:24px;padding:16px}.card h3{margin-bottom:10px}.grow{flex:1;min-height:0;overflow-y:auto}
+.muted{color:var(--mu);font-size:13px;font-weight:500}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill,.profile{border-radius:99px;padding:8px 14px;display:flex;align-items:center;gap:8px;color:var(--tx);font:inherit;font-size:14px}
+.profile{cursor:pointer}.dot{width:9px;height:9px;border-radius:50%;background:var(--lm);box-shadow:0 0 10px var(--lm)}
+.av{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--pu),var(--pk));font-size:19px}
+.logo{margin-top:6vh;text-align:center;font:900 clamp(52px,19vw,88px)/.9 Impact,"Arial Black",sans-serif;letter-spacing:2px;transform:skew(-6deg)}
+.logo span{display:block}.logo span:first-child{color:var(--tx);text-shadow:0 0 28px var(--pu)}
+.logo span:last-child{background:linear-gradient(90deg,var(--pk),var(--pu),var(--bl));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,46,147,.6));animation:glow 3s ease-in-out infinite alternate}
+@keyframes glow{to{filter:drop-shadow(0 0 30px rgba(45,212,255,.7))}}
+.tag{text-align:center;color:var(--mu);margin-bottom:4vh}
+.menu{display:flex;flex-direction:column;gap:12px;margin-top:auto}
+.row2{display:flex;gap:12px}.row2 .btn{flex:1}
+.btn{border:0;border-radius:18px;padding:16px;font:800 17px inherit;font-family:inherit;color:#0a0612;cursor:pointer;transition:transform .12s,box-shadow .2s,filter .2s}
+.btn:active{transform:scale(.95)}.btn:disabled{opacity:.4}
+.btn.pink{background:var(--pk);color:#fff;box-shadow:0 8px 28px rgba(255,46,147,.45)}
+.btn.blue{background:var(--bl);box-shadow:0 8px 28px rgba(45,212,255,.4)}
+.btn.lime{background:var(--lm);box-shadow:0 8px 28px rgba(182,255,59,.35)}
+.btn.ghost{background:var(--gl);border:1px solid var(--bd);color:var(--tx)}
+.btn.sm{padding:10px 16px;font-size:14px;border-radius:14px}
+.code{border-radius:16px;padding:10px 16px;color:var(--lm);font:900 24px monospace;letter-spacing:6px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--bd);background:var(--gl);color:var(--tx);padding:8px 14px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--pu);border-color:var(--pu);box-shadow:0 0 16px rgba(168,85,255,.6)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.grid label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}
+input{background:rgba(0,0,0,.4);border:1px solid var(--bd);border-radius:12px;color:var(--tx);padding:11px;font:inherit;width:100%}
+input:focus{outline:2px solid var(--bl)}
+.plist{list-style:none;display:flex;flex-direction:column;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.05);animation:pop .3s}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.plist .n{flex:1}.badge{font-size:11px;padding:3px 9px;border-radius:99px;background:var(--pu);font-weight:800}
+.badge.h{background:var(--pk)}.badge.r{background:var(--lm);color:#000}.badge.o{background:#555}
+.off{opacity:.45}
+.hud{display:flex;align-items:center;gap:10px;border-radius:22px;padding:10px 12px;z-index:5}
+.hud .mid{flex:1;text-align:center;display:flex;flex-direction:column}.hud b{font:900 28px monospace;color:var(--bl)}.hud small{color:var(--mu);font-size:12px}
+.role{padding:8px 12px;border-radius:14px;font-weight:900;background:var(--pu)}.role.hunter{background:var(--pk)}.role.runner{background:var(--lm);color:#000}.role.out{background:#555}
+#game{padding:0;gap:0}#game .hud{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px}
+#map{position:absolute;inset:0;background:#111}
+.leaflet-container{background:#111}.leaflet-tile-pane{filter:invert(.92) hue-rotate(200deg) saturate(.8) brightness(.9)}
+.dock{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:10px;padding:10px;border-radius:26px;z-index:5;align-items:center}
+.icon{width:50px;height:50px;border-radius:50%;border:1px solid var(--bd);background:var(--gl);font-size:22px;cursor:pointer;position:relative;color:var(--tx)}
+.icon.off{opacity:.5;filter:grayscale(1)}.unread{position:absolute;top:6px;right:6px;width:11px;height:11px;border-radius:50%;background:var(--pk)}
+.sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);border-radius:24px;padding:14px;z-index:6;max-height:50vh;overflow-y:auto;animation:up .25s}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet .btn{width:100%;margin-top:8px}.chat{display:flex;flex-direction:column;gap:8px;height:50vh;background:rgba(10,6,20,.9)}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}.msg{font-size:14px}.msg b{color:var(--bl)}.msg.sys{color:var(--mu);font-style:italic}
+.send{display:flex;gap:8px}
+.mk{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px currentColor;display:grid;place-items:center;font-size:13px}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(7,6,13,.9);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;gap:14px}
+#countNum{font:900 150px Impact,sans-serif;color:var(--lm);text-shadow:0 0 40px var(--lm);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.15)}}
+.modal{width:100%;max-width:420px;text-align:left;max-height:85vh;overflow-y:auto}.modal .btn{width:100%;margin-top:10px}.modal h2{margin-bottom:10px}.modal p,.modal li{margin-bottom:8px;font-size:14px}.modal ul{padding-left:18px}
+.toast{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-150%);z-index:99;background:var(--pu);padding:10px 18px;border-radius:99px;font-weight:700;transition:transform .3s;max-width:90vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+.conn{position:fixed;bottom:0;left:0;right:0;z-index:99;background:var(--pk);text-align:center;padding:6px;font-weight:800}
+.win{font:900 40px Impact,sans-serif}.table{width:100%;font-size:14px;border-collapse:collapse}.table td{padding:5px 4px;border-bottom:1px solid var(--bd)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="conn" class="conn hidden">Reconnecting…</div>
+<div id="toast" class="toast"></div>
+
+<!-- HOME -->
+<section id="home" class="screen active">
+  <div class="top"><button class="profile glass" id="profBtn"><span id="myAv" class="av">🦊</span><span id="myName">Player</span></button>
+    <div class="pill glass"><i class="dot"></i><span id="online">1</span> online</div></div>
+  <h1 class="logo"><span>MAN</span><span>HUNT</span></h1>
+  <p class="tag">Real players. Real streets. Don't get caught.</p>
+  <div class="menu">
+    <button class="btn pink" id="bCreate">Create room</button>
+    <button class="btn blue" id="bJoin">Join room</button>
+    <button class="btn lime" id="bQuick">Quick play</button>
+    <div class="row2"><button class="btn ghost" id="bHow">How to play</button><button class="btn ghost" id="bStats">Stats</button></div>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen">
+  <div class="top"><button class="btn ghost sm" id="lLeave">Leave</button><button class="code glass" id="codeBtn" title="Copy code"></button></div>
+  <div class="card glass"><h3>Game mode</h3><div id="modes" class="chips"></div><p id="modeDesc" class="muted"></p>
+    <div class="grid" id="settings"></div></div>
+  <div class="card glass grow"><h3>Players <span id="pCount" class="muted"></span></h3><ul id="plist" class="plist"></ul></div>
+  <button class="btn lime" id="bStart">Start game</button>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+  <div class="hud glass"><span id="roleBadge" class="role">—</span><div class="mid"><b id="timer">00:00</b><small id="status"></small></div>
+    <button class="icon" id="bChat">💬<i id="unread" class="unread hidden"></i></button></div>
+  <div id="map"></div>
+  <div class="dock glass">
+    <button class="icon" id="bShare" title="Location sharing">📍</button>
+    <button class="btn pink grow hidden" id="bTag">Tag runner</button>
+    <button class="icon" id="bFit" title="Fit all">🎯</button>
+    <button class="icon" id="bGLeave" title="Leave game">🚪</button>
+  </div>
+  <div id="sheet" class="sheet glass hidden"></div>
+  <div id="chat" class="sheet chat glass hidden"><div id="msgs" class="msgs"></div>
+    <div class="send"><input id="chatIn" maxlength="200" placeholder="Message…"><button class="btn lime sm" id="chatSend">Send</button></div></div>
+</section>
+
+<div id="count" class="overlay hidden"><div id="countNum"></div><p id="countRole"></p></div>
+<div id="result" class="overlay hidden"></div>
+
+<!-- MODAL -->
+<div id="modal" class="overlay hidden"><div class="card glass modal"><div id="mBody"></div><button class="btn ghost sm" id="mClose">Close</button></div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+// Set to your server URL when packaging as APK (e.g. "http://192.168.1.20:3000"). Empty = same origin.
+let SERVER = localStorage.getItem('mhServer') || window.MANHUNT_SERVER || '';
+const $ = s => document.querySelector(s);
+const AV = ['🦊', '🐼', '👾', '🐸', '🦄', '🐯', '🤖', '👻', '🐙', '😎'];
+const MODES = { classic: ['Classic', 'Hunters catch runners. Caught runners are out.'], team: ['Team', 'Players split into two even teams: hunters vs runners.'],
+  infection: ['Infection', 'One hunter. Caught runners become hunters too.'], custom: ['Custom', 'You pick hunters, time, hide delay and tag range.'] };
+let me = JSON.parse(localStorage.getItem('mh') || 'null') || { id: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()), name: 'Player' + (100 + Math.random() * 900 | 0), av: 0 };
+const saveMe = () => localStorage.setItem('mh', JSON.stringify(me));
+const sock = io(SERVER, { reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
+let room = null, off = 0, map = null, markers = {}, pos = {}, myPos = null, watchId = null, fitted = false, lastBeep = -1, shared = true, unread = 0, lastSent = 0, resultShown = '';
+
+// ---------- helpers ----------
+const AC = window.AudioContext || window.webkitAudioContext; let ac;
+function beep(f = 660, d = .12, type = 'sine') { try { ac = ac || new AC(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.15, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }
+const vib = p => navigator.vibrate && navigator.vibrate(p);
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (id === 'game' && map) setTimeout(() => map.invalidateSize(), 100); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const now = () => Date.now() + off;
+const fmt = ms => { ms = Math.max(0, ms) / 1000 | 0; return String(ms / 60 | 0).padStart(2, '0') + ':' + String(ms % 60).padStart(2, '0'); };
+function modal(html) { $('#mBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
+$('#mClose').onclick = () => $('#modal').classList.add('hidden');
+const myP = () => room && room.players.find(p => p.id === me.id);
+const isHost = () => room && room.host === me.id;
+
+// ---------- connection / reconnect ----------
+sock.on('connect', () => { $('#conn').classList.add('hidden'); sock.emit('hello', me); });
+sock.on('disconnect', () => $('#conn').classList.remove('hidden'));
+sock.io.on('reconnect_attempt', () => $('#conn').classList.remove('hidden'));
+sock.on('online', n => $('#online').textContent = n);
+sock.on('chatlog', l => { $('#msgs').innerHTML = ''; l.forEach(addMsg); });
+
+// ---------- home ----------
+function renderMe() { $('#myAv').textContent = AV[me.av]; $('#myName').textContent = me.name; }
+$('#profBtn').onclick = () => { modal(`<h2>Your profile</h2><p class="muted">Tap the avatar to change it.</p><div class="chips" id="avs">${AV.map((a, i) => `<button class="chip ${i === me.av ? 'on' : ''}" data-i="${i}">${a}</button>`).join('')}</div><br><input id="nameIn" maxlength="14" value="${esc(me.name)}"><p class="muted" style="margin-top:10px">Server link</p><input id="srvIn" placeholder="https://your-server.onrender.com" value="${esc(SERVER)}"><button class="btn lime" id="saveP">Save</button>`);
+  $('#avs').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; me.av = +b.dataset.i; [...$('#avs').children].forEach(c => c.classList.toggle('on', c === b)); };
+  $('#saveP').onclick = () => { me.name = $('#nameIn').value.trim() || me.name; saveMe(); const sv = $('#srvIn').value.trim().replace(/\/$/, ''); if (sv !== SERVER) { localStorage.setItem('mhServer', sv); return location.reload(); } renderMe(); sock.emit('profile', me); $('#modal').classList.add('hidden'); }; };
+const go = (ev, d) => sock.emit(ev, d, r => r && r.err && toast(r.err));
+$('#bCreate').onclick = () => { modal(`<h2>Create room</h2><p class="muted">Pick a mode (changeable in lobby).</p><div class="chips" id="cm">${Object.keys(MODES).map((k, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${k}">${MODES[k][0]}</button>`).join('')}</div><br><label class="muted"><input type="checkbox" id="priv" checked style="width:auto"> Private (code only)</label><button class="btn pink" id="doCreate">Create</button>`);
+  let m = 'classic'; $('#cm').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; m = b.dataset.m; [...$('#cm').children].forEach(c => c.classList.toggle('on', c === b)); };
+  $('#doCreate').onclick = () => { go('create', { mode: m, priv: $('#priv').checked }); $('#modal').classList.add('hidden'); }; };
+$('#bJoin').onclick = () => { modal(`<h2>Join room</h2><input id="jc" maxlength="5" placeholder="ROOM CODE" style="text-transform:uppercase;font-size:24px;text-align:center;letter-spacing:6px"><button class="btn blue" id="doJoin">Join</button>`);
+  $('#doJoin').onclick = () => { go('join', { code: $('#jc').value }); $('#modal').classList.add('hidden'); }; };
+$('#bQuick').onclick = () => go('quick', {});
+$('#bHow').onclick = () => modal(`<h2>How to play</h2><ul><li><b>Hunters</b> chase. <b>Runners</b> hide and run in the real world.</li><li>Everyone shares GPS location on the live map once the game starts. Locations stay hidden in the lobby.</li><li>After the hide delay, hunters tap <b>Tag runner</b> when within tag range of a runner.</li><li>Hunters win by catching every runner. Runners win by surviving until time runs out.</li><li>Infection mode: caught runners turn into hunters.</li><li>Play safely. Stay out of traffic and private property.</li></ul>`);
+$('#bStats').onclick = () => sock.emit('stats', {}, d => {
+  const rows = d.board.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.wins}W</td><td>${p.games}G</td><td>${p.tags}🎯</td></tr>`).join('') || '<tr><td>No games yet</td></tr>';
+  const hist = d.history.map(h => `<tr><td>${MODES[h.mode][0]}</td><td>${h.n} players</td><td>${h.winner} won</td><td>${new Date(h.t).toLocaleDateString()}</td></tr>`).join('') || '<tr><td>No matches yet</td></tr>';
+  modal(`<h2>Your stats</h2><p>${d.me.games} games · ${d.me.wins} wins · ${d.me.tags} tags</p><h3>Leaderboard</h3><table class="table">${rows}</table><h3 style="margin-top:12px">Match history</h3><table class="table">${hist}</table>`); });
+
+// ---------- room state ----------
+sock.on('room', r => {
+  const prev = room; room = r; off = r.now - Date.now();
+  if (!r.players.find(p => p.id === me.id)) return;
+  if (prev && prev.players.length !== r.players.length && r.state === 'lobby') beep(prev.players.length < r.players.length ? 880 : 330, .1);
+  if (r.state === 'lobby') { stopGame(); show('lobby'); renderLobby(); $('#result').classList.add('hidden'); resultShown = ''; }
+  else { if (!$('#game').classList.contains('active')) startGame(); renderGame(); }
+});
+sock.on('roomGone', () => { room = null; stopGame(); show('home'); });
+function leave() { sock.emit('leave'); room = null; stopGame(); show('home'); $('#result').classList.add('hidden'); $('#count').classList.add('hidden'); }
+$('#lLeave').onclick = $('#bGLeave').onclick = () => { if (confirm('Leave this room?')) leave(); };
+
+// ---------- lobby ----------
+function renderLobby() {
+  $('#codeBtn').textContent = room.code; const host = isHost();
+  $('#codeBtn').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(room.code) : Promise.reject()).then(() => toast('Code copied'), () => toast('Code: ' + room.code)); };
+  $('#modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${room.mode === k ? 'on' : ''}" data-m="${k}" ${host ? '' : 'disabled'}>${MODES[k][0]}</button>`).join('');
+  $('#modeDesc').textContent = MODES[room.mode][1];
+  const s = room.set, d = host ? '' : 'disabled';
+  const f = (k, l, v) => `<label>${l}<input type="number" data-k="${k}" value="${v}" ${d}></label>`;
+  $('#settings').innerHTML = f('duration', 'Minutes', s.duration) + f('hide', 'Hide delay (s)', s.hide) + (room.mode === 'classic' || room.mode === 'custom' ? f('hunters', 'Hunters', s.hunters) : '') + f('radius', 'Tag range (m)', s.radius);
+  $('#pCount').textContent = `${room.players.length}/20`;
+  $('#plist').innerHTML = room.players.map(p => `<li class="${p.online ? '' : 'off'}"><span class="av">${AV[p.avatar]}</span><span class="n">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>${p.id === room.host ? '<span class="badge">HOST</span>' : ''}</li>`).join('');
+  $('#bStart').style.display = host ? '' : 'none';
+  $('#bStart').disabled = room.players.length < 2;
+  $('#bStart').textContent = room.players.length < 2 ? 'Waiting for players…' : 'Start game';
+}
+const pushSettings = () => { const d = { mode: room.mode }; document.querySelectorAll('#settings input').forEach(i => d[i.dataset.k] = i.value); d.hunters = d.hunters || room.set.hunters; sock.emit('settings', d); };
+$('#modes').onclick = e => { const b = e.target.closest('[data-m]'); if (b && isHost()) { room.mode = b.dataset.m; pushSettings(); } };
+$('#settings').onchange = () => isHost() && pushSettings();
+$('#b

@@ -26,7 +26,7 @@ const me = (r, s) => r && r.players.get(s.data.pid);
 
 function makeRoom(host, priv, mode) {
   const r = { code: newCode(), host: host.id, mode: mode || 'classic', priv, state: 'lobby', players: new Map(), chat: [],
-    set: { duration: 10, hunters: 1, radius: 30, hide: 30, reveal: 60 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
+  set: { duration: 10, hunters: 1, radius: 30, hide: 30, reveal: 60 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
   rooms.set(r.code, r); return r;
 }
 function addPlayer(r, s) {

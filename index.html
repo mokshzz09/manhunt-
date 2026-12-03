@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#07060d">
+  <meta name="color-scheme" content="dark">
 <title>HUNTIFY</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -82,7 +83,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 #home{isolation:isolate}
 #home::before{content:"";position:absolute;left:50%;top:46%;width:min(78vw,380px);aspect-ratio:1;border-radius:50%;z-index:-1;pointer-events:none;background:conic-gradient(rgba(182,255,59,.4),transparent 28%),repeating-radial-gradient(circle,transparent 0 38px,rgba(182,255,59,.28) 39px 40px);border:1px solid rgba(182,255,59,.45);box-shadow:0 0 44px rgba(182,255,59,.22);transform:translate(-50%,-50%);animation:sweep 4s linear infinite}
 @keyframes sweep{to{transform:translate(-50%,-50%) rotate(360deg)}}
-  </style>
+:root{color-scheme:dark;--lm:#c6ff1a}
+.btn.lime{background:linear-gradient(135deg,#d4ff3a,#a6ff00);color:#0a0a00;box-shadow:0 0 22px rgba(190,255,40,.75),0 8px 28px rgba(182,255,59,.5);filter:saturate(1.3) brightness(1.08)}
+#home::before{background:conic-gradient(rgba(190,255,40,.75),transparent 30%),repeating-radial-gradient(circle,transparent 0 38px,rgba(190,255,40,.5) 39px 41px);border-color:rgba(190,255,40,.85);box-shadow:0 0 60px rgba(190,255,40,.5),inset 0 0 40px rgba(190,255,40,.25)}  
+
+</style>
 </head>
 <body>
 <div id="conn" class="conn hidden">Reconnecting…</div>

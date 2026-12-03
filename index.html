@@ -75,6 +75,14 @@ input:focus{outline:2px solid var(--bl)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 </style>
+  body{isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(168,85,255,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(45,212,255,.18) 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:radial-gradient(circle at 50% 40%,#000,transparent 78%);mask-image:radial-gradient(circle at 50% 40%,#000,transparent 78%);animation:drift 8s linear infinite}
+@keyframes drift{to{background-position:40px 40px}}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle 170px at 18% 28%,rgba(255,46,147,.38),transparent),radial-gradient(circle 210px at 86% 62%,rgba(45,212,255,.32),transparent),radial-gradient(circle 150px at 50% 92%,rgba(182,255,59,.2),transparent);animation:floaty 10s ease-in-out infinite alternate}
+@keyframes floaty{to{transform:translate(-4%,3%) scale(1.12)}}
+#home{isolation:isolate}
+#home::before{content:"";position:absolute;left:50%;top:46%;width:min(78vw,380px);aspect-ratio:1;border-radius:50%;z-index:-1;pointer-events:none;background:conic-gradient(rgba(182,255,59,.4),transparent 28%),repeating-radial-gradient(circle,transparent 0 38px,rgba(182,255,59,.28) 39px 40px);border:1px solid rgba(182,255,59,.45);box-shadow:0 0 44px rgba(182,255,59,.22);transform:translate(-50%,-50%);animation:sweep 4s linear infinite}
+@keyframes sweep{to{transform:translate(-50%,-50%) rotate(360deg)}}
 </head>
 <body>
 <div id="conn" class="conn hidden">Reconnecting…</div>

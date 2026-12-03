@@ -89,6 +89,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 #map{z-index:0;isolation:isolate}
 #count{overflow-y:auto;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 24px)}
 #countNum{font-size:100px}
+#game .hud,#game .dock,#game .sheet{z-index:1200!important}
+#game .leaflet-top.leaflet-left{top:84px}
+#game .leaflet-bottom{bottom:84px}
 </style>
 </head>
 <body>

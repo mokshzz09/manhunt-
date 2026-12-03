@@ -208,5 +208,91 @@ function renderLobby() {
 }
 const pushSettings = () => { const d = { mode: room.mode }; document.querySelectorAll('#settings input').forEach(i => d[i.dataset.k] = i.value); d.hunters = d.hunters || room.set.hunters; sock.emit('settings', d); };
 $('#modes').onclick = e => { const b = e.target.closest('[data-m]'); if (b && isHost()) { room.mode = b.dataset.m; pushSettings(); } };
-$('#settings').onchange = () => isHost() && pushSettings();
-$('#b
+$('#settings').onchange = () => isHost() && pushSetting();
+$('#bStart').onclick = () => go('start', {});
+
+// ---------- game ----------
+function startGame() {
+  show('game'); $('#chat').classList.add('hidden'); $('#sheet').classList.add('hidden'); fitted = false;
+  if (!map) { map = L.map('map', { zoomControl: true }).setView([20, 0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map); }
+  setTimeout(() => map.invalidateSize(), 150); askLocation();
+}
+function stopGame() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; Object.values(markers).forEach(m => m.remove()); markers = {}; pos = {}; myPos = null; }
+function askLocation() {
+  if (!navigator.geolocation) return toast('Location not supported on this device');
+  if (!shared) return;
+  if (watchId != null) return;
+  watchId = navigator.geolocation.watchPosition(p => { myPos = { lat: p.coords.latitude, lng: p.coords.longitude }; pos[me.id] = myPos;
+    if (Date.now() - lastSent > 2000 && room && room.state !== 'lobby') { lastSent = Date.now(); sock.emit('loc', myPos); } drawMarkers();
+    if (!fitted) { fitted = true; map.setView(myPos, 17); } },
+    e => { toast(e.code === 1 ? 'Location permission denied – enable it in settings' : 'Waiting for GPS…'); setShare(false); },
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function setShare(on) { shared = on; $('#bShare').classList.toggle('off', !on); sock.emit('share', on);
+  if (on) askLocation(); else { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; } }
+$('#bShare').onclick = () => { setShare(!shared); toast(shared ? 'Location sharing ON' : 'Location sharing OFF – others can’t see you'); };
+$('#bFit').onclick = () => { const pts = Object.values(pos); if (pts.length) map.fitBounds(pts.map(p => [p.lat, p.lng]), { padding: [60, 60], maxZoom: 18 }); };
+sock.on('pos', arr => { const mine = pos[me.id]; pos = {}; arr.forEach(p => pos[p.id] = p); if (mine && !pos[me.id]) pos[me.id] = mine; drawMarkers(); });
+function drawMarkers() {
+  if (!map || !room) return;
+  Object.keys(markers).forEach(id => { if (!pos[id]) { markers[id].remove(); delete markers[id]; } });
+  for (const id in pos) { const p = room.players.find(x => x.id === id); if (!p) continue;
+    const col = p.role === 'hunter' ? '#ff2e93' : p.role === 'runner' ? '#b6ff3b' : '#777';
+    const ic = L.divIcon({ className: '', iconSize: [26, 26], html: `<div class="mk" style="background:${col};color:${col};${id === me.id ? 'border-color:#2dd4ff;' : ''}">${p.role === 'hunter' ? '🎯' : ''}</div>` });
+    if (markers[id]) { markers[id].setLatLng(pos[id]).setIcon(ic); } else markers[id] = L.marker(pos[id], { icon: ic, title: p.name }).addTo(map);
+    markers[id].bindTooltip(esc(p.name) + (id === me.id ? ' (you)' : ''), { direction: 'top', offset: [0, -12] }); }
+}
+function renderGame() {
+  const p = myP(); if (!p) return;
+  $('#roleBadge').textContent = p.role === 'out' ? 'OUT' : (p.role || '—').toUpperCase(); $('#roleBadge').className = 'role ' + p.role;
+  $('#bTag').classList.toggle('hidden', !(p.role === 'hunter' && room.state === 'playing'));
+  $('#bShare').classList.toggle('off', !shared); drawMarkers();
+  if (room.state === 'ended') showResult();
+}
+function tick() {
+  if (!room || room.state === 'lobby') return;
+  const n = now(), cd = $('#count');
+  if (room.state === 'countdown') { const s = Math.ceil((room.startAt - n) / 1000);
+    cd.classList.remove('hidden'); $('#countNum').textContent = Math.max(s, 1); const p = myP();
+    $('#countRole').textContent = p && p.role === 'hunter' ? '🎯 You are a HUNTER' : '🏃 You are a RUNNER – get ready to hide';
+    if (s !== lastBeep) { lastBeep = s; beep(520, .15); vib(40); }
+    $('#timer').textContent = fmt(room.endsAt - n); $('#status').textContent = 'Starting…'; return; }
+  if (!cd.classList.contains('hidden')) { cd.classList.add('hidden'); beep(1000, .4, 'square'); vib([200, 80, 200]); }
+  if (room.state === 'playing') { $('#timer').textContent = fmt(room.endsAt - n);
+    const h = room.hideUntil - n; $('#status').textContent = h > 0 ? `Runners hide – hunters released in ${Math.ceil(h / 1000)}s` : `${room.players.filter(p => p.role === 'runner').length} runner(s) left`; }
+  else if (room.state === 'ended') { $('#status').textContent = 'Game over'; }
+}
+setInterval(tick, 250);
+$('#bTag').onclick = () => {
+  const sh = $('#sheet'); if (!sh.classList.contains('hidden')) return sh.classList.add('hidden');
+  const near = room.players.filter(p => p.role === 'runner' && pos[p.id] && myPos).map(p => ({ p, d: Math.round(L.latLng(myPos).distanceTo(L.latLng(pos[p.id]))) })).sort((a, b) => a.d - b.d);
+  sh.innerHTML = `<b>Runners nearby</b> <span class="muted">(tag range ${room.set.radius} m)</span>` + (near.length ? near.map(x => `<button class="btn ${x.d <= room.set.radius ? 'pink' : 'ghost'} sm" data-t="${x.p.id}">${AV[x.p.avatar]} ${esc(x.p.name)} · ${x.d} m</button>`).join('') : '<p class="muted">No runner locations yet.</p>');
+  sh.classList.remove('hidden'); sh.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; sock.emit('tag', b.dataset.t, r => { if (r && r.err) { toast(r.err); vib(120); } else vib(80); sh.classList.add('hidden'); }); };
+};
+sock.on('event', e => { if (e.type === 'tag') { toast(`🎯 ${e.by} caught ${e.who}`); beep(220, .3, 'sawtooth'); vib([100, 50, 100]); if (e.target === me.id) toast('You were caught!'); } });
+function showResult() {
+  const k = room.code + room.result.at; if (resultShown === k) return; resultShown = k; beep(784, .5);
+  const w = room.result.winner, mine = myP(), won = mine && ((w === 'hunters' && mine.role === 'hunter') || (w === 'runners' && mine.role === 'runner'));
+  const rows = room.players.map(p => `<tr><td>${AV[p.avatar]} ${esc(p.name)}</td><td>${p.role === 'out' ? 'caught' : p.role}</td><td>${p.tags}🎯</td></tr>`).join('');
+  const o = $('#result'); o.innerHTML = `<div class="win" style="color:${w === 'hunters' ? 'var(--pk)' : 'var(--lm)'}">${w.toUpperCase()} WIN</div><p>${won ? '🏆 You won!' : 'Better luck next time'}</p><div class="card glass modal"><table class="table">${rows}</table></div>` +
+    (isHost() ? '<button class="btn lime" id="again">Play again</button>' : '<p class="muted">Waiting for host…</p>') + '<button class="btn ghost" id="rLeave">Leave room</button>';
+  o.classList.remove('hidden'); vib(won ? [100, 50, 100, 50, 300] : 300);
+  const a = $('#again'); if (a) a.onclick = () => sock.emit('again'); $('#rLeave').onclick = leave;
+}
+
+// ---------- chat ----------
+function addMsg(m) { const d = document.createElement('div'); d.className = 'msg' + (m.sys ? ' sys' : '');
+  d.innerHTML = m.sys ? esc(m.text) : `<b>${AV[m.avatar]} ${esc(m.name)}:</b> ${esc(m.text)}`; const box = $('#msgs'); box.appendChild(d); box.scrollTop = box.scrollHeight; }
+sock.on('chat', m => { addMsg(m); if (m.sys && room && room.state === 'lobby') return; if ($('#chat').classList.contains('hidden') && !m.sys) { $('#unread').classList.remove('hidden'); beep(900, .06); } });
+$('#bChat').onclick = () => { $('#chat').classList.toggle('hidden'); $('#sheet').classList.add('hidden'); $('#unread').classList.add('hidden'); };
+const sendChat = () => { const v = $('#chatIn').value.trim(); if (v) sock.emit('chat', v); $('#chatIn').value = ''; };
+$('#chatSend').onclick = sendChat; $('#chatIn').onkeydown = e => e.key === 'Enter' && sendChat();
+
+renderMe(); show('home');
+
+if (!SERVER && !/^https?:$/.test(location.protocol)) { $('#profBtn').click(); toast('Enter your server link first'); }
+
+</script>
+</body>
+</html>

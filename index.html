@@ -86,7 +86,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 :root{color-scheme:dark;--lm:#c6ff1a}
 .btn.lime{background:linear-gradient(135deg,#d4ff3a,#a6ff00);color:#0a0a00;box-shadow:0 0 22px rgba(190,255,40,.75),0 8px 28px rgba(182,255,59,.5);filter:saturate(1.3) brightness(1.08)}
 #home::before{background:conic-gradient(rgba(190,255,40,.75),transparent 30%),repeating-radial-gradient(circle,transparent 0 38px,rgba(190,255,40,.5) 39px 41px);border-color:rgba(190,255,40,.85);box-shadow:0 0 60px rgba(190,255,40,.5),inset 0 0 40px rgba(190,255,40,.25)}  
-
+#map{z-index:0;isolation:isolate}
+#count{overflow-y:auto;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 24px)}
+#countNum{font-size:100px}
 </style>
 </head>
 <body>
@@ -306,6 +308,43 @@ renderMe(); show('home');
 
 if (!SERVER && !/^https?:$/.test(location.protocol)) { $('#profBtn').click(); toast('Enter your server link first'); }
 
+
+let near = [];
+sock.off('pos');
+sock.on('pos', d => { const mine = pos[me.id]; pos = {}; d.list.forEach(p => pos[p.id] = p); if (mine && !pos[me.id]) pos[me.id] = mine; near = d.near || []; drawMarkers(); });
+function teamsHtml() {
+  const col = (t, role, c) => `<div style="flex:1"><b style="color:${c}">${t}</b>` + room.players.filter(p => p.role === role).map(p => `<div>${AV[p.avatar]} ${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</div>`).join('') + '</div>';
+  return `<div style="display:flex;gap:20px;text-align:left;width:100%;max-width:420px">${col('HUNTERS', 'hunter', '#ff2e93')}${col('RUNNERS', 'runner', '#b6ff3b')}</div>`;
+}
+$('#roleBadge').onclick = () => { if (room && room.state !== 'lobby') modal('<h2>Who is who</h2>' + teamsHtml()); };
+function tick() {
+  if (!room || room.state === 'lobby') return;
+  const n = now(), cd = $('#count'), p = myP(), hun = p && p.role === 'hunter';
+  if (room.state === 'countdown') {
+    const s = Math.ceil((room.startAt - n) / 1000);
+    cd.classList.remove('hidden'); $('#countNum').textContent = Math.max(s, 1);
+    $('#countRole').innerHTML = `<div style="font:900 30px Impact,sans-serif;color:${hun ? '#ff2e93' : '#b6ff3b'}">${hun ? '🎯 YOU ARE A HUNTER' : '🏃 YOU ARE A RUNNER'}</div><div class="muted" style="margin:6px 0 14px">${hun ? 'Find and tag the runners' : 'Hide and avoid the hunters'}</div>` + teamsHtml();
+    if (s !== lastBeep) { lastBeep = s; beep(520, .15); vib(40); }
+    $('#timer').textContent = fmt(room.endsAt - n); $('#status').textContent = 'Starting…'; return;
+  }
+  if (!cd.classList.contains('hidden')) { cd.classList.add('hidden'); beep(1000, .4, 'square'); vib([200, 80, 200]); }
+  if (room.state === 'playing') {
+    $('#timer').textContent = fmt(room.endsAt - n);
+    const h = room.hideUntil - n, rv = (room.set.reveal || 0) * 1000, ph = rv ? (-h) % rv : 0; let s;
+    if (h > 0) s = `Runners hide – hunters released in ${Math.ceil(h / 1000)}s`;
+    else if (rv && hun) s = ph < 10000 ? `📡 Runners visible for ${Math.ceil((10000 - ph) / 1000)}s` : `Next runner reveal in ${Math.ceil((rv - ph) / 1000)}s`;
+    else if (rv && p && p.role === 'runner' && ph < 10000) s = `⚠️ Hunters can see you for ${Math.ceil((10000 - ph) / 1000)}s`;
+    else s = `${room.players.filter(x => x.role === 'runner').length} runner(s) left`;
+    $('#status').textContent = s;
+  } else if (room.state === 'ended') { $('#status').textContent = 'Game over'; }
+}
+$('#bTag').onclick = () => {
+  const sh = $('#sheet'); if (!sh.classList.contains('hidden')) return sh.classList.add('hidden');
+  sh.innerHTML = `<b>Runners in tag range</b> <span class="muted">(${room.set.radius} m)</span>` + (near.length ? near.map(x => { const q = room.players.find(p => p.id === x.id); return q ? `<button class="btn pink sm" data-t="${q.id}">${AV[q.avatar]} ${esc(q.name)} · ${x.d} m</button>` : ''; }).join('') : '<p class="muted">No runner within tag range. Keep searching!</p>');
+  sh.classList.remove('hidden'); sh.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; sock.emit('tag', b.dataset.t, r => { if (r && r.err) { toast(r.err); vib(120); } else vib(80); sh.classList.add('hidden'); }); };
+};
+const _rl = renderLobby;
+renderLobby = function () { _rl(); const d = isHost() ? '' : 'disabled'; $('#settings').insertAdjacentHTML('beforeend', `<label>Reveal runners every (s), 0 = always<input type="number" data-k="reveal" value="${room.set.reveal ?? 60}" ${d}></label>`); };
 </script>
 </body>
 </html>

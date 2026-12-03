@@ -94,7 +94,7 @@ io.on('connection', s => {
   s.on('settings', d => {
     const r = getRoom(s); if (!r || r.host !== s.data.pid || r.state !== 'lobby') return;
     if (['classic', 'team', 'infection', 'custom'].includes(d.mode)) r.mode = d.mode;
-    r.set = { duration: clamp(d.duration, 1, 120, 10), hunters: clamp(d.hunters, 1, 10, 1) | 0, radius: clamp(d.radius, 5, 500, 30), hide: hide: clamp(d.hide, 0, 300, 30), reveal: clamp(d.reveal, 0, 600, 60) };
+    r.set = { duration: clamp(d.duration, 1, 120, 10), hunters: clamp(d.hunters, 1, 10, 1) | 0, radius: clamp(d.radius, 5, 500, 30), hide: clamp(d.hide, 0, 300, 30), reveal: clamp(d.reveal, 0, 600, 60) };
     send(r);
   });
   s.on('start', (d, ack) => {

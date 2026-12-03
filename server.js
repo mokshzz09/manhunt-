@@ -26,7 +26,7 @@ const me = (r, s) => r && r.players.get(s.data.pid);
 
 function makeRoom(host, priv, mode) {
   const r = { code: newCode(), host: host.id, mode: mode || 'classic', priv, state: 'lobby', players: new Map(), chat: [],
-    set: { duration: 10, hunters: 1, radius: 30, hide: 30 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
+    set: { duration: 10, hunters: 1, radius: 30, hide: 30, reveal: 60 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
   rooms.set(r.code, r); return r;
 }
 function addPlayer(r, s) {
@@ -94,7 +94,7 @@ io.on('connection', s => {
   s.on('settings', d => {
     const r = getRoom(s); if (!r || r.host !== s.data.pid || r.state !== 'lobby') return;
     if (['classic', 'team', 'infection', 'custom'].includes(d.mode)) r.mode = d.mode;
-    r.set = { duration: clamp(d.duration, 1, 120, 10), hunters: clamp(d.hunters, 1, 10, 1) | 0, radius: clamp(d.radius, 5, 500, 30), hide: clamp(d.hide, 0, 300, 30) };
+    r.set = { duration: clamp(d.duration, 1, 120, 10), hunters: clamp(d.hunters, 1, 10, 1) | 0, radius: clamp(d.radius, 5, 500, 30), hide: hide: clamp(d.hide, 0, 300, 30), reveal: clamp(d.reveal, 0, 600, 60) };
     send(r);
   });
   s.on('start', (d, ack) => {
@@ -104,7 +104,7 @@ io.on('connection', s => {
     ps.sort(() => Math.random() - .5);
     let h = r.mode === 'infection' ? 1 : r.mode === 'team' ? Math.floor(ps.length / 2) : Math.min(r.set.hunters, ps.length - 1);
     ps.forEach((p, i) => { p.role = i < h ? 'hunter' : 'runner'; p.alive = true; p.tags = 0; p.pos = null; });
-    r.state = 'countdown'; r.startAt = Date.now() + 5000; r.hideUntil = r.startAt + r.set.hide * 1000;
+    r.state = 'countdown'; r.startAt = Date.now() + 10000; r.hideUntil = r.startAt + r.set.hide * 1000;
     r.endsAt = r.startAt + r.set.duration * 60000; r.result = null;
     sys(r, `Game starting – ${h} hunter(s)`); send(r); ack && ack({ ok: true });
   });
@@ -151,6 +151,8 @@ io.on('connection', s => {
   });
 });
 
+
+function sendPos(r, now) {...}
 setInterval(() => {
   const now = Date.now();
   for (const r of rooms.values()) {
@@ -158,7 +160,7 @@ setInterval(() => {
     if (r.state === 'playing') {
       if (now >= r.endsAt) end(r, 'runners');
       else if (Math.round(now / 1000) % 2 === 0)
-        io.to(r.code).emit('pos', [...r.players.values()].filter(p => p.pos && p.share).map(p => ({ id: p.id, lat: p.pos.lat, lng: p.pos.lng })));
+        sendPos(r, now);
     }
   }
 }, 1000);

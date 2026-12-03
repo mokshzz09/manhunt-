@@ -1,8 +1,10 @@
 const express = require('express'), http = require('http'), fs = require('fs'), path = require('path');
 const { Server } = require('socket.io');
 const app = express(), srv = http.createServer(app);
-const io = new Server(srv, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 8000 })
-app.get('/', (q, r) => r.type('html').send(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace('https://cdn.socket.io/4.7.5/socket.io.min.js', '/socket.io/socket.io.js')));
+const io = new Server(srv, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 8000 });
+app.get('/', (q, r) => r.sendFile(path.join(__dirname, 'index.html')));
+
+// ---------- persistence (leaderboard + match history) ----------
 const DB = path.join(__dirname, 'data.json');
 let db = { players: {}, history: [] };
 try { db = JSON.parse(fs.readFileSync(DB, 'utf8')); } catch (e) {}
@@ -26,7 +28,7 @@ const me = (r, s) => r && r.players.get(s.data.pid);
 
 function makeRoom(host, priv, mode) {
   const r = { code: newCode(), host: host.id, mode: mode || 'classic', priv, state: 'lobby', players: new Map(), chat: [],
-  set: { duration: 10, hunters: 1, radius: 30, hide: 30, reveal: 60 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
+    set: { duration: 10, hunters: 1, radius: 30, hide: 30, reveal: 60 }, startAt: 0, hideUntil: 0, endsAt: 0, result: null };
   rooms.set(r.code, r); return r;
 }
 function addPlayer(r, s) {
@@ -151,8 +153,18 @@ io.on('connection', s => {
   });
 });
 
-
-function sendPos(r, now) {...}
+// ---------- game loop ----------
+function sendPos(r, now) {
+  const all = [...r.players.values()], rv = (r.set.reveal || 0) * 1000, t = now - r.hideUntil;
+  const open = rv === 0 || (t >= 0 && t % rv < 10000);
+  for (const v of all) {
+    if (!v.online) continue;
+    const see = v.role === 'hunter' && !open ? all.filter(p => p.role !== 'runner' || p.id === v.id) : all;
+    const list = see.filter(p => p.pos && p.share).map(p => ({ id: p.id, lat: p.pos.lat, lng: p.pos.lng }));
+    const near = v.role === 'hunter' && v.pos ? all.filter(p => p.role === 'runner' && p.pos && now - p.pos.t < 20000 && dist(v.pos, p.pos) <= r.set.radius).map(p => ({ id: p.id, d: Math.round(dist(v.pos, p.pos)) })) : [];
+    io.to(v.sid).emit('pos', { list, near });
+  }
+}
 setInterval(() => {
   const now = Date.now();
   for (const r of rooms.values()) {
@@ -160,10 +172,10 @@ setInterval(() => {
     if (r.state === 'playing') {
       if (now >= r.endsAt) end(r, 'runners');
       else if (Math.round(now / 1000) % 2 === 0)
-        sendPos(r, now);
+      sendPos(r, now);
     }
   }
 }, 1000);
 
 const PORT = process.env.PORT || 3000;
-srv.listen(PORT, '0.0.0.0', () => console.log(`Manhunt server on port ${PORT}`));
+srv.listen(PORT, '0.0.0.0', () => console.log(`Manhunt server on http://0.0.0.0:${PORT}`));
